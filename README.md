@@ -12,6 +12,7 @@ shurikens, caixas quebraveis, frutas, armadilhas, checkpoint e chegada.
 - Espaco ou W: pular; aperte novamente no ar para o pulo duplo
 - F ou clique esquerdo: atirar shuriken
 - Esc: pausar ou continuar
+- M: voltar ao menu principal enquanto o jogo esta pausado
 - R: reiniciar a fase
 - Enter: confirmar ou voltar a jogar
 

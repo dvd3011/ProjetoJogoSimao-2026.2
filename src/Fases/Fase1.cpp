@@ -594,6 +594,8 @@ void Fase1::atualizar(float tempoQuadro)
         gerenciadorGrafico_.consumirPressionamentoTecla(sf::Keyboard::Escape);
     const bool reiniciar =
         gerenciadorGrafico_.consumirPressionamentoTecla(sf::Keyboard::R);
+    const bool voltarMenu =
+        gerenciadorGrafico_.consumirPressionamentoTecla(sf::Keyboard::M);
     const bool atirar =
         gerenciadorGrafico_.consumirPressionamentoTecla(sf::Keyboard::F);
     const bool fase1 =
@@ -668,7 +670,14 @@ void Fase1::atualizar(float tempoQuadro)
 
     if (estado_ == Pausada)
     {
-        if (reiniciar)
+        if (voltarMenu)
+        {
+            reiniciarFase();
+            faseSelecionada_ = 1;
+            fundo_.setColor(sf::Color::White);
+            estado_ = MenuPrincipal;
+        }
+        else if (reiniciar)
         {
             reiniciarFase();
             estado_ = Jogando;
@@ -1382,7 +1391,7 @@ void Fase1::desenhar()
         desenharOverlay(
             "PAUSADO",
             "ESC CONTINUA",
-            "R REINICIA A FASE"
+            "R REINICIA  M MENU PRINCIPAL"
         );
     }
     else if (estado_ == Concluida)
