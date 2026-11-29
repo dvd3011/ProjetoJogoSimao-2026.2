@@ -6,6 +6,7 @@
 
 #include <SFML/Graphics.hpp>
 
+#include <cstddef>
 #include <string>
 #include <vector>
 
@@ -30,6 +31,7 @@ namespace Fases
             sf::Sprite sprite;
             unsigned int tipo;
             unsigned int quadro;
+            std::size_t primeiraFrutaBonus;
             float tempoAnimacao;
             bool ativa;
             bool quebrando;
@@ -42,6 +44,7 @@ namespace Fases
             unsigned int quadro;
             float tempoAnimacao;
             bool ativa;
+            bool bonus;
         };
 
         struct Perigo
@@ -54,6 +57,38 @@ namespace Fases
             int alturaQuadro;
             float tempoAnimacao;
             float duracaoQuadro;
+        };
+
+        struct PlataformaMovel
+        {
+            sf::Sprite sprite;
+            sf::Sprite correnteEsquerda;
+            sf::Sprite correnteDireita;
+            unsigned int fase;
+            unsigned int quadro;
+            float inicioX;
+            float fimX;
+            float velocidadeX;
+            float tempoAnimacao;
+        };
+
+        struct Inimigo
+        {
+            sf::Sprite sprite;
+            unsigned int tipo;
+            unsigned int fase;
+            unsigned int vidas;
+            unsigned int vidasMaximas;
+            unsigned int quadro;
+            float limiteEsquerda;
+            float limiteDireita;
+            float velocidadeVertical;
+            float tempoAnimacao;
+            float tempoPadrao;
+            float posicaoBaseY;
+            bool ativo;
+            bool boss;
+            bool olhandoParaEsquerda;
         };
 
         struct Shuriken
@@ -81,6 +116,10 @@ namespace Fases
     sf::Texture texturaFogo_;
     sf::Texture texturaSerra_;
     sf::Texture texturaEspinhos_;
+    sf::Texture texturaPlataformaMovel_;
+    sf::Texture texturaCorrente_;
+    sf::Texture texturasInimigosParados_[3];
+    sf::Texture texturasInimigosCorrendo_[3];
     sf::Texture texturasCaixas_[3];
     sf::Texture texturasQuebraCaixas_[3];
     sf::Texture texturasFrutas_[8];
@@ -91,6 +130,7 @@ namespace Fases
     sf::Sprite checkpoint_;
     sf::Sprite saida_;
     sf::View vistaMundo_;
+    sf::View vistaInterface_;
     sf::RectangleShape barraHud_;
 
     std::vector<sf::Sprite> tiles_;
@@ -99,6 +139,8 @@ namespace Fases
     std::vector<Caixa> caixas_;
     std::vector<Fruta> frutas_;
     std::vector<Perigo> perigos_;
+    std::vector<PlataformaMovel> plataformasMoveis_;
+    std::vector<Inimigo> inimigos_;
     Shuriken shurikens_[6];
 
     sf::Vector2f pontoInicial_;
@@ -142,6 +184,12 @@ namespace Fases
         unsigned int linha,
         unsigned int tipo
     );
+    void adicionarFrutaNaPosicao(
+        float x,
+        float y,
+        unsigned int tipo,
+        bool bonus
+    );
     void adicionarPerigo(
         const sf::Texture& textura,
         float x,
@@ -152,13 +200,28 @@ namespace Fases
         float escala,
         float duracaoQuadro
     );
+    void adicionarPlataformaMovel(
+        unsigned int fase,
+        float x,
+        float y,
+        float distancia
+    );
+    void adicionarInimigo(
+        unsigned int tipo,
+        unsigned int fase,
+        float x,
+        bool boss
+    );
 
     void reiniciarFase();
     void atualizarAnimacoes(float tempoQuadro);
     void atualizarCaixas(float tempoQuadro);
     void atualizarFrutas(float tempoQuadro);
     void atualizarPerigos(float tempoQuadro);
+    void atualizarPlataformasMoveis(float tempoQuadro);
+    void atualizarInimigos(float tempoQuadro);
     void atualizarShurikens(float tempoQuadro);
+    void atualizarVistaInterface();
     void atualizarCamera();
     void dispararShuriken();
     void quebrarCaixa(Caixa& caixa);

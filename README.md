@@ -26,8 +26,11 @@ colisoes, alem de uma lista de entidades cujos nos nao sao proprietarios dos
 objetos apontados.
 
 O jogo inicia em um menu com acesso a uma tela de selecao entre duas fases.
-A Fase 2 usa uma paleta noturna; ambas reutilizam o percurso e a jogabilidade
-atuais.
+As duas fases incluem trechos de parkour e plataformas moveis; a Fase 2 usa
+uma paleta noturna e posiciona sua plataforma movel em outro trecho. Inimigos
+Mask Dude patrulham ambas as fases; o chefe Pink Man encerra a Fase 1 e o
+Virtual Guy encerra a Fase 2. Os chefes exigem varios acertos de shuriken e
+usam padroes de ataque diferentes.
 
 ## Build SFML
 
@@ -46,5 +49,6 @@ diretorio de trabalho para localizar os assets.
 
 Os assets do Pixel Adventure 1 estao em `assets/Pixel Adventure 1/Free/` e sao
 distribuidos sob a licenca CC0. A imagem `20 Enemies.png` e somente uma previa
-do pacote de inimigos; a fase usa as caixas e armadilhas disponibilizadas no
-pacote gratuito como alvos e perigos.
+do pacote; os personagens Mask Dude, Pink Man e Virtual Guy sao usados como
+inimigos, e as plataformas moveis, caixas e armadilhas usam assets do pacote.
+Cada caixa quebrada libera tres frutas extras.

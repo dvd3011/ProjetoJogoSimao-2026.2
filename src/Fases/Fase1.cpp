@@ -13,12 +13,17 @@ namespace Fases
     namespace
     {
         const float TAMANHO_TILE = 48.0f;
+        const float LARGURA_INTERFACE = 960.0f;
+        const float ALTURA_INTERFACE = 540.0f;
         const unsigned int LARGURA_NIVEL_TILES = 88;
         const unsigned int ALTURA_NIVEL_TILES = 14;
         const unsigned int LINHA_CHAO = 10;
         const float ESCALA_JANELA = 3.0f;
         const float DURACAO_QUADRO_FRUTA = 0.09f;
         const float DURACAO_QUADRO_CAIXA = 0.08f;
+        const unsigned int INIMIGO_MASK = 0;
+        const unsigned int INIMIGO_ROSA = 1;
+        const unsigned int INIMIGO_AZUL = 2;
 
         void avancarQuadro(
             sf::Sprite& sprite,
@@ -88,6 +93,7 @@ namespace Fases
         carregarAssets();
         construirFase();
         reiniciarFase();
+        atualizarVistaInterface();
         atualizarCamera();
     }
 
@@ -160,6 +166,33 @@ void Fase1::carregarAssets()
         texturaEspinhos_,
         pasta + "Traps/Spikes/Idle.png"
     );
+    carregarTextura(
+        texturaPlataformaMovel_,
+        pasta + "Traps/Platforms/Brown On (32x8).png"
+    );
+    carregarTextura(
+        texturaCorrente_,
+        pasta + "Traps/Platforms/Chain.png"
+    );
+
+    const char* personagensInimigos[3] = {
+        "Mask Dude",
+        "Pink Man",
+        "Virtual Guy"
+    };
+    for (unsigned int i = 0; i < 3; ++i)
+    {
+        const std::string pastaInimigo =
+            pasta + "Main Characters/" + personagensInimigos[i] + "/";
+        carregarTextura(
+            texturasInimigosParados_[i],
+            pastaInimigo + "Idle (32x32).png"
+        );
+        carregarTextura(
+            texturasInimigosCorrendo_[i],
+            pastaInimigo + "Run (32x32).png"
+        );
+    }
 
     for (unsigned int i = 0; i < 3; ++i)
     {
@@ -230,15 +263,30 @@ void Fase1::construirFase()
     adicionarChao(65, 75, LINHA_CHAO);
     adicionarChao(78, LARGURA_NIVEL_TILES, LINHA_CHAO);
 
-    adicionarPlataforma(13, 16, 8);
+    adicionarPlataforma(15, 16, 9);
     adicionarPlataforma(22, 26, 7);
-    adicionarPlataforma(29, 31, 8);
+    adicionarPlataforma(29, 30, 9);
+    adicionarPlataforma(30, 31, 8);
     adicionarPlataforma(41, 45, 7);
-    adicionarPlataforma(45, 48, 8);
+    adicionarPlataforma(47, 48, 8);
     adicionarPlataforma(56, 60, 7);
-    adicionarPlataforma(62, 65, 8);
+    adicionarPlataforma(62, 63, 9);
+    adicionarPlataforma(64, 65, 8);
     adicionarPlataforma(70, 74, 7);
-    adicionarPlataforma(75, 78, 8);
+    adicionarPlataforma(77, 78, 9);
+
+    adicionarPlataformaMovel(
+        1,
+        13.0f * TAMANHO_TILE,
+        9.0f * TAMANHO_TILE,
+        TAMANHO_TILE
+    );
+    adicionarPlataformaMovel(
+        2,
+        45.0f * TAMANHO_TILE,
+        9.0f * TAMANHO_TILE,
+        TAMANHO_TILE
+    );
 
     pontoInicial_ = sf::Vector2f(
         2.0f * TAMANHO_TILE,
@@ -260,8 +308,7 @@ void Fase1::construirFase()
     );
 
     botaoJogar_.setPosition(
-        (static_cast<float>(gerenciadorGrafico_.getLarguraJanela()) -
-         botaoJogar_.getGlobalBounds().width) / 2.0f,
+        (LARGURA_INTERFACE - botaoJogar_.getGlobalBounds().width) / 2.0f,
         335.0f
     );
 
@@ -279,6 +326,13 @@ void Fase1::construirFase()
     adicionarFruta(55, 8, 4);
     adicionarFruta(69, 6, 5);
     adicionarFruta(81, 8, 7);
+
+    adicionarInimigo(INIMIGO_MASK, 0, 19.0f * TAMANHO_TILE, false);
+    adicionarInimigo(INIMIGO_MASK, 0, 35.0f * TAMANHO_TILE, false);
+    adicionarInimigo(INIMIGO_MASK, 0, 54.0f * TAMANHO_TILE, false);
+    adicionarInimigo(INIMIGO_MASK, 0, 68.0f * TAMANHO_TILE, false);
+    adicionarInimigo(INIMIGO_ROSA, 1, 81.0f * TAMANHO_TILE, true);
+    adicionarInimigo(INIMIGO_AZUL, 2, 81.0f * TAMANHO_TILE, true);
 
     adicionarPerigo(
         texturaFogo_,
@@ -332,7 +386,7 @@ void Fase1::construirFase()
     );
     adicionarPerigo(
         texturaEspinhos_,
-        80.0f * TAMANHO_TILE,
+        76.0f * TAMANHO_TILE,
         LINHA_CHAO * TAMANHO_TILE - TAMANHO_TILE,
         16,
         16,
@@ -457,6 +511,7 @@ void Fase1::adicionarCaixa(
     Caixa caixa;
     caixa.tipo = tipo;
     caixa.quadro = 0;
+    caixa.primeiraFrutaBonus = frutas_.size();
     caixa.tempoAnimacao = 0.0f;
     caixa.ativa = true;
     caixa.quebrando = false;
@@ -467,6 +522,17 @@ void Fase1::adicionarCaixa(
         coluna * TAMANHO_TILE,
         linha * TAMANHO_TILE - 48.0f
     );
+    const float x = caixa.sprite.getPosition().x;
+    const float y = caixa.sprite.getPosition().y - 48.0f;
+    for (unsigned int i = 0; i < 3; ++i)
+    {
+        adicionarFrutaNaPosicao(
+            x - 8.0f + i * 40.0f,
+            y,
+            (tipo + i + 1) % 8,
+            true
+        );
+    }
     caixas_.push_back(caixa);
 }
 
@@ -476,19 +542,91 @@ void Fase1::adicionarFruta(
     unsigned int tipo
 )
 {
+    adicionarFrutaNaPosicao(
+        coluna * TAMANHO_TILE,
+        linha * TAMANHO_TILE,
+        tipo,
+        false
+    );
+}
+
+void Fase1::adicionarFrutaNaPosicao(
+    float x,
+    float y,
+    unsigned int tipo,
+    bool bonus
+)
+{
     Fruta fruta;
     fruta.tipo = tipo;
     fruta.quadro = 0;
     fruta.tempoAnimacao = 0.0f;
-    fruta.ativa = true;
+    fruta.ativa = !bonus;
+    fruta.bonus = bonus;
     fruta.sprite.setTexture(texturasFrutas_[tipo]);
     fruta.sprite.setTextureRect(sf::IntRect(0, 0, 32, 32));
     fruta.sprite.setScale(1.5f, 1.5f);
-    fruta.sprite.setPosition(
-        coluna * TAMANHO_TILE,
-        linha * TAMANHO_TILE
-    );
+    fruta.sprite.setPosition(x, y);
     frutas_.push_back(fruta);
+}
+
+void Fase1::adicionarPlataformaMovel(
+    unsigned int fase,
+    float x,
+    float y,
+    float distancia
+)
+{
+    PlataformaMovel plataforma;
+    plataforma.fase = fase;
+    plataforma.quadro = 0;
+    plataforma.inicioX = x;
+    plataforma.fimX = x + distancia;
+    plataforma.velocidadeX = 65.0f;
+    plataforma.tempoAnimacao = 0.0f;
+    plataforma.sprite.setTexture(texturaPlataformaMovel_);
+    plataforma.sprite.setTextureRect(sf::IntRect(0, 0, 32, 8));
+    plataforma.sprite.setScale(3.0f, 3.0f);
+    plataforma.sprite.setPosition(x, y);
+
+    plataforma.correnteEsquerda.setTexture(texturaCorrente_);
+    plataforma.correnteEsquerda.setTextureRect(sf::IntRect(0, 0, 8, 8));
+    plataforma.correnteEsquerda.setScale(1.5f, 6.0f);
+    plataforma.correnteDireita.setTexture(texturaCorrente_);
+    plataforma.correnteDireita.setTextureRect(sf::IntRect(0, 0, 8, 8));
+    plataforma.correnteDireita.setScale(1.5f, 6.0f);
+    plataforma.correnteEsquerda.setPosition(x + 12.0f, y - 72.0f);
+    plataforma.correnteDireita.setPosition(x + 72.0f, y - 72.0f);
+    plataformasMoveis_.push_back(plataforma);
+}
+
+void Fase1::adicionarInimigo(
+    unsigned int tipo,
+    unsigned int fase,
+    float x,
+    bool boss
+)
+{
+    Inimigo inimigo;
+    inimigo.tipo = tipo;
+    inimigo.fase = fase;
+    inimigo.vidasMaximas = boss ? (tipo == INIMIGO_ROSA ? 7 : 9) : 2;
+    inimigo.vidas = inimigo.vidasMaximas;
+    inimigo.quadro = 0;
+    inimigo.limiteEsquerda = x - (boss ? 1.5f : 1.0f) * TAMANHO_TILE;
+    inimigo.limiteDireita = x + (boss ? 1.5f : 1.0f) * TAMANHO_TILE;
+    inimigo.velocidadeVertical = 0.0f;
+    inimigo.tempoAnimacao = 0.0f;
+    inimigo.tempoPadrao = 0.0f;
+    inimigo.posicaoBaseY = LINHA_CHAO * TAMANHO_TILE - 64.0f;
+    inimigo.ativo = true;
+    inimigo.boss = boss;
+    inimigo.olhandoParaEsquerda = false;
+    inimigo.sprite.setTexture(texturasInimigosParados_[tipo]);
+    inimigo.sprite.setTextureRect(sf::IntRect(0, 0, 32, 32));
+    inimigo.sprite.setScale(2.0f, 2.0f);
+    inimigo.sprite.setPosition(x, inimigo.posicaoBaseY);
+    inimigos_.push_back(inimigo);
 }
 
 void Fase1::adicionarPerigo(
@@ -555,10 +693,46 @@ void Fase1::reiniciarFase()
     for (std::size_t rangeIndex = 0; rangeIndex < frutas_.size(); ++rangeIndex)
     {
         Fruta& fruta = frutas_[rangeIndex];
-        fruta.ativa = true;
+        fruta.ativa = !fruta.bonus;
         fruta.quadro = 0;
         fruta.tempoAnimacao = 0.0f;
         fruta.sprite.setTextureRect(sf::IntRect(0, 0, 32, 32));
+    }
+    for (std::size_t rangeIndex = 0;
+         rangeIndex < plataformasMoveis_.size();
+         ++rangeIndex)
+    {
+        PlataformaMovel& plataforma = plataformasMoveis_[rangeIndex];
+        plataforma.velocidadeX = 65.0f;
+        plataforma.quadro = 0;
+        plataforma.tempoAnimacao = 0.0f;
+        plataforma.sprite.setTextureRect(sf::IntRect(0, 0, 32, 8));
+        plataforma.sprite.setPosition(plataforma.inicioX, plataforma.sprite.getPosition().y);
+        plataforma.correnteEsquerda.setPosition(
+            plataforma.inicioX + 12.0f,
+            plataforma.sprite.getPosition().y - 72.0f
+        );
+        plataforma.correnteDireita.setPosition(
+            plataforma.inicioX + 72.0f,
+            plataforma.sprite.getPosition().y - 72.0f
+        );
+    }
+    for (std::size_t rangeIndex = 0; rangeIndex < inimigos_.size(); ++rangeIndex)
+    {
+        Inimigo& inimigo = inimigos_[rangeIndex];
+        inimigo.vidas = inimigo.vidasMaximas;
+        inimigo.quadro = 0;
+        inimigo.velocidadeVertical = 0.0f;
+        inimigo.tempoAnimacao = 0.0f;
+        inimigo.tempoPadrao = 0.0f;
+        inimigo.ativo = true;
+        inimigo.olhandoParaEsquerda = false;
+        inimigo.sprite.setTexture(texturasInimigosParados_[inimigo.tipo], true);
+        inimigo.sprite.setTextureRect(sf::IntRect(0, 0, 32, 32));
+        inimigo.sprite.setPosition(
+            (inimigo.limiteEsquerda + inimigo.limiteDireita) * 0.5f,
+            inimigo.posicaoBaseY
+        );
     }
     for (std::size_t rangeIndex = 0; rangeIndex < 6; ++rangeIndex)
     {
@@ -600,9 +774,13 @@ void Fase1::atualizar(float tempoQuadro)
         gerenciadorGrafico_.consumirPressionamentoTecla(sf::Keyboard::Num1);
     const bool fase2 =
         gerenciadorGrafico_.consumirPressionamentoTecla(sf::Keyboard::Num2);
+    atualizarVistaInterface();
     sf::Vector2f posicaoClique;
     const bool clicou =
-        gerenciadorGrafico_.consumirCliqueMouse(posicaoClique);
+        gerenciadorGrafico_.consumirCliqueMouse(
+            posicaoClique,
+            vistaInterface_
+        );
 
     if (estado_ == MenuPrincipal)
     {
@@ -624,6 +802,7 @@ void Fase1::atualizar(float tempoQuadro)
                     ? sf::Color::White
                     : sf::Color(145, 160, 220)
             );
+            reiniciarFase();
             estado_ = Jogando;
         }
         else if (clicou &&
@@ -632,6 +811,7 @@ void Fase1::atualizar(float tempoQuadro)
         {
             faseSelecionada_ = 1;
             fundo_.setColor(sf::Color::White);
+            reiniciarFase();
             estado_ = Jogando;
         }
         else if (clicou &&
@@ -640,12 +820,14 @@ void Fase1::atualizar(float tempoQuadro)
         {
             faseSelecionada_ = 2;
             fundo_.setColor(sf::Color(145, 160, 220));
+            reiniciarFase();
             estado_ = Jogando;
         }
         else if (enter || espaco)
         {
             faseSelecionada_ = 1;
             fundo_.setColor(sf::Color::White);
+            reiniciarFase();
             estado_ = Jogando;
         }
         else if (escape)
@@ -709,6 +891,7 @@ void Fase1::atualizar(float tempoQuadro)
             std::max(0.0f, tempoInvulneravel_ - tempoQuadro);
     }
 
+    atualizarPlataformasMoveis(tempoQuadro);
     std::vector<sf::FloatRect> solidos = solidosEstaticos_;
     for (std::size_t rangeIndex = 0; rangeIndex < caixas_.size(); ++rangeIndex)
     {
@@ -719,13 +902,30 @@ void Fase1::atualizar(float tempoQuadro)
         }
     }
 
+    std::vector<sf::FloatRect> plataformas = plataformasAereas_;
+    for (std::size_t rangeIndex = 0;
+         rangeIndex < plataformasMoveis_.size();
+         ++rangeIndex)
+    {
+        const PlataformaMovel& plataforma = plataformasMoveis_[rangeIndex];
+        if (plataforma.fase == faseSelecionada_)
+        {
+            const sf::FloatRect limites =
+                plataforma.sprite.getGlobalBounds();
+            plataformas.push_back(
+                sf::FloatRect(limites.left, limites.top, limites.width, 2.0f)
+            );
+        }
+    }
+
     sapoNinja_.configurarExecucao(
         tempoQuadro,
         larguraNivel_,
         solidos,
-        plataformasAereas_
+        plataformas
     );
     lista_ents_.percorrer();
+    atualizarInimigos(tempoQuadro);
 
     const sf::FloatRect limitesSapo = sapoNinja_.getLimites();
     for (std::size_t rangeIndex = 0; rangeIndex < frutas_.size(); ++rangeIndex)
@@ -770,6 +970,22 @@ void Fase1::atualizar(float tempoQuadro)
                 break;
             }
         }
+        for (std::size_t rangeIndex = 0;
+             rangeIndex < inimigos_.size() && estado_ == Jogando;
+             ++rangeIndex)
+        {
+            const Inimigo& inimigo = inimigos_[rangeIndex];
+            if (inimigo.ativo &&
+                (inimigo.fase == 0 || inimigo.fase == faseSelecionada_) &&
+                GC_.verificarColisao(
+                    limitesSapo,
+                    inimigo.sprite.getGlobalBounds()
+                ))
+            {
+                receberDano();
+                break;
+            }
+        }
     }
 
     if (estado_ == Jogando &&
@@ -796,10 +1012,25 @@ void Fase1::atualizar(float tempoQuadro)
             saida_.getGlobalBounds()
         ))
     {
-        estado_ = Concluida;
-        saida_.setTexture(texturaSaidaAtiva_, true);
-        saida_.setTextureRect(sf::IntRect(0, 0, 64, 64));
-        quadroSaida_ = 0;
+        bool bossDerrotado = true;
+        for (std::size_t rangeIndex = 0; rangeIndex < inimigos_.size(); ++rangeIndex)
+        {
+            const Inimigo& inimigo = inimigos_[rangeIndex];
+            if (inimigo.boss &&
+                inimigo.fase == faseSelecionada_ &&
+                inimigo.ativo)
+            {
+                bossDerrotado = false;
+                break;
+            }
+        }
+        if (bossDerrotado)
+        {
+            estado_ = Concluida;
+            saida_.setTexture(texturaSaidaAtiva_, true);
+            saida_.setTextureRect(sf::IntRect(0, 0, 64, 64));
+            quadroSaida_ = 0;
+        }
     }
 
     atualizarCamera();
@@ -847,6 +1078,30 @@ void Fase1::atualizarAnimacoes(float tempoQuadro)
     atualizarCaixas(tempoQuadro);
     atualizarFrutas(tempoQuadro);
     atualizarPerigos(tempoQuadro);
+    for (std::size_t rangeIndex = 0;
+         rangeIndex < plataformasMoveis_.size();
+         ++rangeIndex)
+    {
+        PlataformaMovel& plataforma = plataformasMoveis_[rangeIndex];
+        if (plataforma.fase != faseSelecionada_)
+        {
+            continue;
+        }
+        plataforma.tempoAnimacao += tempoQuadro;
+        while (plataforma.tempoAnimacao >= 0.08f)
+        {
+            plataforma.tempoAnimacao -= 0.08f;
+            plataforma.quadro = (plataforma.quadro + 1) % 8;
+            plataforma.sprite.setTextureRect(
+                sf::IntRect(
+                    static_cast<int>(plataforma.quadro) * 32,
+                    0,
+                    32,
+                    8
+                )
+            );
+        }
+    }
 }
 
 void Fase1::atualizarCaixas(float tempoQuadro)
@@ -867,6 +1122,10 @@ void Fase1::atualizarCaixas(float tempoQuadro)
             {
                 caixa.ativa = false;
                 caixa.quebrando = false;
+                for (std::size_t frutaIndex = 0; frutaIndex < 3; ++frutaIndex)
+                {
+                    frutas_[caixa.primeiraFrutaBonus + frutaIndex].ativa = true;
+                }
                 break;
             }
             caixa.sprite.setTextureRect(
@@ -921,6 +1180,158 @@ void Fase1::atualizarPerigos(float tempoQuadro)
             perigo.quantidadeQuadros,
             perigo.larguraQuadro,
             perigo.alturaQuadro
+        );
+    }
+}
+
+void Fase1::atualizarPlataformasMoveis(float tempoQuadro)
+{
+    const sf::FloatRect limitesJogador = sapoNinja_.getLimites();
+    for (std::size_t rangeIndex = 0;
+         rangeIndex < plataformasMoveis_.size();
+         ++rangeIndex)
+    {
+        PlataformaMovel& plataforma = plataformasMoveis_[rangeIndex];
+        if (plataforma.fase != faseSelecionada_)
+        {
+            continue;
+        }
+
+        const sf::FloatRect limitesAnteriores =
+            plataforma.sprite.getGlobalBounds();
+        const float baseJogador =
+            limitesJogador.top + limitesJogador.height;
+        const bool jogadorSobrePlataforma =
+            baseJogador >= limitesAnteriores.top - 4.0f &&
+            baseJogador <= limitesAnteriores.top + 4.0f &&
+            limitesJogador.left + limitesJogador.width > limitesAnteriores.left &&
+            limitesJogador.left <
+                limitesAnteriores.left + limitesAnteriores.width;
+
+        sf::Vector2f posicao = plataforma.sprite.getPosition();
+        posicao.x += plataforma.velocidadeX * tempoQuadro;
+        if (posicao.x >= plataforma.fimX)
+        {
+            posicao.x = plataforma.fimX;
+            plataforma.velocidadeX = -65.0f;
+        }
+        else if (posicao.x <= plataforma.inicioX)
+        {
+            posicao.x = plataforma.inicioX;
+            plataforma.velocidadeX = 65.0f;
+        }
+        plataforma.sprite.setPosition(posicao);
+
+        const float deslocamentoX = posicao.x - limitesAnteriores.left;
+        plataforma.correnteEsquerda.setPosition(
+            posicao.x + 12.0f,
+            posicao.y - 72.0f
+        );
+        plataforma.correnteDireita.setPosition(
+            posicao.x + 72.0f,
+            posicao.y - 72.0f
+        );
+        if (jogadorSobrePlataforma)
+        {
+            sapoNinja_.transportarPorPlataforma(deslocamentoX, 0.0f);
+        }
+    }
+}
+
+void Fase1::atualizarInimigos(float tempoQuadro)
+{
+    for (std::size_t rangeIndex = 0; rangeIndex < inimigos_.size(); ++rangeIndex)
+    {
+        Inimigo& inimigo = inimigos_[rangeIndex];
+        if (!inimigo.ativo ||
+            (inimigo.fase != 0 && inimigo.fase != faseSelecionada_))
+        {
+            continue;
+        }
+
+        sf::Vector2f posicao = inimigo.sprite.getPosition();
+        float velocidadeHorizontal = inimigo.boss ? 95.0f : 65.0f;
+        inimigo.tempoPadrao += tempoQuadro;
+
+        if (inimigo.boss && inimigo.tipo == INIMIGO_ROSA)
+        {
+            const float diferencaJogador =
+                sapoNinja_.getLimites().left -
+                inimigo.sprite.getGlobalBounds().left;
+            if (inimigo.tempoPadrao >= 2.4f)
+            {
+                inimigo.tempoPadrao = 0.0f;
+            }
+            if (inimigo.tempoPadrao >= 1.8f)
+            {
+                inimigo.olhandoParaEsquerda = diferencaJogador < 0.0f;
+                velocidadeHorizontal = 250.0f;
+            }
+            else if (diferencaJogador > -420.0f &&
+                     diferencaJogador < 420.0f)
+            {
+                inimigo.olhandoParaEsquerda = diferencaJogador < 0.0f;
+            }
+        }
+        else if (inimigo.boss && inimigo.tipo == INIMIGO_AZUL)
+        {
+            if (inimigo.tempoPadrao >= 1.55f &&
+                inimigo.velocidadeVertical == 0.0f)
+            {
+                inimigo.velocidadeVertical = -440.0f;
+                inimigo.tempoPadrao = 0.0f;
+            }
+            inimigo.velocidadeVertical += 1200.0f * tempoQuadro;
+            posicao.y += inimigo.velocidadeVertical * tempoQuadro;
+            if (posicao.y >= inimigo.posicaoBaseY)
+            {
+                posicao.y = inimigo.posicaoBaseY;
+                inimigo.velocidadeVertical = 0.0f;
+            }
+        }
+
+        if (inimigo.boss && inimigo.tipo == INIMIGO_ROSA)
+        {
+            posicao.x +=
+                (inimigo.olhandoParaEsquerda ? -1.0f : 1.0f) *
+                velocidadeHorizontal * tempoQuadro;
+        }
+        else
+        {
+            posicao.x +=
+                (inimigo.olhandoParaEsquerda ? -1.0f : 1.0f) *
+                velocidadeHorizontal * tempoQuadro;
+        }
+        if (posicao.x <= inimigo.limiteEsquerda)
+        {
+            posicao.x = inimigo.limiteEsquerda;
+            inimigo.olhandoParaEsquerda = false;
+        }
+        else if (posicao.x >= inimigo.limiteDireita)
+        {
+            posicao.x = inimigo.limiteDireita;
+            inimigo.olhandoParaEsquerda = true;
+        }
+        inimigo.sprite.setPosition(posicao);
+
+        const bool correndo = velocidadeHorizontal > 0.0f;
+        const unsigned int quantidadeQuadros = correndo ? 12 : 11;
+        inimigo.tempoAnimacao += tempoQuadro;
+        while (inimigo.tempoAnimacao >= 0.09f)
+        {
+            inimigo.tempoAnimacao -= 0.09f;
+            inimigo.quadro = (inimigo.quadro + 1) % quantidadeQuadros;
+        }
+        inimigo.sprite.setTexture(
+            correndo
+                ? texturasInimigosCorrendo_[inimigo.tipo]
+                : texturasInimigosParados_[inimigo.tipo]
+        );
+        const int quadroX = static_cast<int>(inimigo.quadro) * 32;
+        inimigo.sprite.setTextureRect(
+            inimigo.olhandoParaEsquerda
+                ? sf::IntRect(quadroX + 32, 0, -32, 32)
+                : sf::IntRect(quadroX, 0, 32, 32)
         );
     }
 }
@@ -1000,28 +1411,92 @@ void Fase1::atualizarShurikens(float tempoQuadro)
                 break;
             }
         }
+        if (shuriken.ativo)
+        {
+            for (std::size_t enemyIndex = 0;
+                 enemyIndex < inimigos_.size();
+                 ++enemyIndex)
+            {
+                Inimigo& inimigo = inimigos_[enemyIndex];
+                if (!inimigo.ativo ||
+                    (inimigo.fase != 0 && inimigo.fase != faseSelecionada_) ||
+                    !GC_.verificarColisao(
+                        areaPercorrida,
+                        inimigo.sprite.getGlobalBounds()
+                    ))
+                {
+                    continue;
+                }
+
+                --inimigo.vidas;
+                if (inimigo.vidas == 0)
+                {
+                    inimigo.ativo = false;
+                    sapoNinja_.adicionarPontos(inimigo.boss ? 500 : 100);
+                }
+                shuriken.ativo = false;
+                break;
+            }
+        }
     }
+}
+
+void Fase1::atualizarVistaInterface()
+{
+    const unsigned int larguraJanela =
+        gerenciadorGrafico_.getLarguraJanela();
+    const unsigned int alturaJanela =
+        gerenciadorGrafico_.getAlturaJanela();
+    if (larguraJanela == 0 || alturaJanela == 0)
+    {
+        return;
+    }
+
+    const float proporcaoJanela =
+        static_cast<float>(larguraJanela) / alturaJanela;
+    const float proporcaoInterface =
+        LARGURA_INTERFACE / ALTURA_INTERFACE;
+    sf::FloatRect viewport(0.0f, 0.0f, 1.0f, 1.0f);
+    if (proporcaoJanela > proporcaoInterface)
+    {
+        viewport.width = proporcaoInterface / proporcaoJanela;
+        viewport.left = (1.0f - viewport.width) * 0.5f;
+    }
+    else
+    {
+        viewport.height = proporcaoJanela / proporcaoInterface;
+        viewport.top = (1.0f - viewport.height) * 0.5f;
+    }
+
+    vistaInterface_.reset(
+        sf::FloatRect(0.0f, 0.0f, LARGURA_INTERFACE, ALTURA_INTERFACE)
+    );
+    vistaInterface_.setViewport(viewport);
+    vistaMundo_.setViewport(viewport);
 }
 
 void Fase1::atualizarCamera()
 {
-    const float larguraVista =
-        static_cast<float>(gerenciadorGrafico_.getLarguraJanela());
-    const float alturaVista =
-        static_cast<float>(gerenciadorGrafico_.getAlturaJanela());
+    atualizarVistaInterface();
     const float centroJogador =
         sapoNinja_.getLimites().left +
         sapoNinja_.getLimites().width * 0.5f;
     cameraX_ = std::max(
         0.0f,
         std::min(
-            centroJogador - larguraVista * 0.4f,
-            larguraNivel_ - larguraVista
+            centroJogador - LARGURA_INTERFACE * 0.4f,
+            larguraNivel_ - LARGURA_INTERFACE
         )
     );
     vistaMundo_.reset(
-        sf::FloatRect(cameraX_, 0.0f, larguraVista, alturaVista)
+        sf::FloatRect(
+            cameraX_,
+            0.0f,
+            LARGURA_INTERFACE,
+            ALTURA_INTERFACE
+        )
     );
+    vistaMundo_.setViewport(vistaInterface_.getViewport());
 }
 
 void Fase1::dispararShuriken()
@@ -1091,8 +1566,8 @@ void Fase1::desenharMundo()
         sf::IntRect(
             deslocamentoFundo,
             0,
-            static_cast<int>(gerenciadorGrafico_.getLarguraJanela()),
-            static_cast<int>(gerenciadorGrafico_.getAlturaJanela())
+            static_cast<int>(LARGURA_INTERFACE),
+            static_cast<int>(ALTURA_INTERFACE)
         )
     );
     fundo_.setPosition(cameraX_, 0.0f);
@@ -1102,6 +1577,19 @@ void Fase1::desenharMundo()
     {
         const sf::Sprite& tile = tiles_[rangeIndex];
         gerenciadorGrafico_.desenhar(tile);
+    }
+    for (std::size_t rangeIndex = 0;
+         rangeIndex < plataformasMoveis_.size();
+         ++rangeIndex)
+    {
+        const PlataformaMovel& plataforma = plataformasMoveis_[rangeIndex];
+        if (plataforma.fase != faseSelecionada_)
+        {
+            continue;
+        }
+        gerenciadorGrafico_.desenhar(plataforma.correnteEsquerda);
+        gerenciadorGrafico_.desenhar(plataforma.correnteDireita);
+        gerenciadorGrafico_.desenhar(plataforma.sprite);
     }
     gerenciadorGrafico_.desenhar(inicio_);
     gerenciadorGrafico_.desenhar(checkpoint_);
@@ -1128,6 +1616,38 @@ void Fase1::desenharMundo()
             gerenciadorGrafico_.desenhar(caixa.sprite);
         }
     }
+    for (std::size_t rangeIndex = 0; rangeIndex < inimigos_.size(); ++rangeIndex)
+    {
+        const Inimigo& inimigo = inimigos_[rangeIndex];
+        if (!inimigo.ativo ||
+            (inimigo.fase != 0 && inimigo.fase != faseSelecionada_))
+        {
+            continue;
+        }
+        gerenciadorGrafico_.desenhar(inimigo.sprite);
+        if (inimigo.boss)
+        {
+            const sf::FloatRect limites = inimigo.sprite.getGlobalBounds();
+            sf::RectangleShape barraFundo(sf::Vector2f(76.0f, 8.0f));
+            barraFundo.setPosition(limites.left - 6.0f, limites.top - 16.0f);
+            barraFundo.setFillColor(sf::Color(30, 20, 32));
+            gerenciadorGrafico_.desenhar(barraFundo);
+
+            sf::RectangleShape barraVida(
+                sf::Vector2f(
+                    72.0f * inimigo.vidas / inimigo.vidasMaximas,
+                    4.0f
+                )
+            );
+            barraVida.setPosition(limites.left - 4.0f, limites.top - 14.0f);
+            barraVida.setFillColor(
+                inimigo.tipo == INIMIGO_ROSA
+                    ? sf::Color(255, 104, 183)
+                    : sf::Color(85, 172, 255)
+            );
+            gerenciadorGrafico_.desenhar(barraVida);
+        }
+    }
     for (std::size_t rangeIndex = 0; rangeIndex < 6; ++rangeIndex)
     {
         const Shuriken& shuriken = shurikens_[rangeIndex];
@@ -1151,14 +1671,20 @@ void Fase1::desenharHud()
 {
     barraHud_.setSize(
         sf::Vector2f(
-            static_cast<float>(gerenciadorGrafico_.getLarguraJanela()),
+            LARGURA_INTERFACE,
             44.0f
         )
     );
     barraHud_.setPosition(0.0f, 0.0f);
     gerenciadorGrafico_.desenhar(barraHud_);
 
-    desenharTexto("FASE 1 BOSQUE", 16.0f, 11.0f, 1.5f, sf::Color::White);
+    desenharTexto(
+        faseSelecionada_ == 1 ? "FASE 1 BOSQUE" : "FASE 2 NOTURNA",
+        16.0f,
+        11.0f,
+        1.5f,
+        sf::Color::White
+    );
     desenharTexto(
         "FRUTAS " + numeroComoTexto(frutasColetadas_) +
             " DE " + numeroComoTexto(static_cast<unsigned int>(frutas_.size())),
@@ -1186,6 +1712,32 @@ void Fase1::desenharHud()
         1.5f,
         sf::Color::White
     );
+
+    bool bossAtivo = false;
+    for (std::size_t rangeIndex = 0; rangeIndex < inimigos_.size(); ++rangeIndex)
+    {
+        const Inimigo& inimigo = inimigos_[rangeIndex];
+        if (inimigo.boss &&
+            inimigo.fase == faseSelecionada_ &&
+            inimigo.ativo)
+        {
+            bossAtivo = true;
+            break;
+        }
+    }
+    if (bossAtivo &&
+        GC_.verificarColisao(
+            sapoNinja_.getLimites(),
+            saida_.getGlobalBounds()
+        ))
+    {
+        desenharTextoCentralizado(
+            "DERROTE O BOSS PARA SAIR",
+            490.0f,
+            1.5f,
+            sf::Color(255, 220, 130)
+        );
+    }
 }
 
 void Fase1::desenharOverlay(
@@ -1196,8 +1748,8 @@ void Fase1::desenharOverlay(
 {
     sf::RectangleShape fundoOverlay(
         sf::Vector2f(
-            static_cast<float>(gerenciadorGrafico_.getLarguraJanela()),
-            static_cast<float>(gerenciadorGrafico_.getAlturaJanela())
+            LARGURA_INTERFACE,
+            ALTURA_INTERFACE
         )
     );
     fundoOverlay.setFillColor(sf::Color(11, 19, 23, 205));
@@ -1279,22 +1831,30 @@ void Fase1::desenharTextoCentralizado(
     const float largura =
         static_cast<float>(texto.size()) * 8.0f * escala;
     const float x =
-        (static_cast<float>(gerenciadorGrafico_.getLarguraJanela()) -
-         largura) / 2.0f;
+        (LARGURA_INTERFACE - largura) / 2.0f;
     desenharTexto(texto, x, y, escala, cor);
 }
 
 void Fase1::desenhar()
 {
+    atualizarVistaInterface();
     if (estado_ == MenuPrincipal || estado_ == SelecaoFase)
     {
-        gerenciadorGrafico_.restaurarVistaPadrao();
-        fundo_.setPosition(cameraX_, 0.0f);
+        gerenciadorGrafico_.aplicarVista(vistaInterface_);
+        fundo_.setTextureRect(
+            sf::IntRect(
+                0,
+                0,
+                static_cast<int>(LARGURA_INTERFACE),
+                static_cast<int>(ALTURA_INTERFACE)
+            )
+        );
+        fundo_.setPosition(0.0f, 0.0f);
         gerenciadorGrafico_.desenhar(fundo_);
         sf::RectangleShape faixa(
             sf::Vector2f(
-                static_cast<float>(gerenciadorGrafico_.getLarguraJanela()),
-                static_cast<float>(gerenciadorGrafico_.getAlturaJanela())
+                LARGURA_INTERFACE,
+                ALTURA_INTERFACE
             )
         );
         faixa.setFillColor(sf::Color(11, 19, 23, 150));
@@ -1348,10 +1908,12 @@ void Fase1::desenhar()
                 sf::Color::White
             );
         }
+        gerenciadorGrafico_.restaurarVistaPadrao();
         return;
     }
 
     desenharMundo();
+    gerenciadorGrafico_.aplicarVista(vistaInterface_);
     desenharHud();
 
     if (estado_ == Introducao)
@@ -1407,5 +1969,6 @@ void Fase1::desenhar()
             "ENTER TENTAR DE NOVO"
         );
     }
+    gerenciadorGrafico_.restaurarVistaPadrao();
 }
 }
